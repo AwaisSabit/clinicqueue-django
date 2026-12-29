@@ -106,3 +106,48 @@ def doctor_detail(request, pk):
         "scheduled_today": doctor.is_scheduled_on(today),
         "places_left": places_left(doctor, today) if doctor.is_scheduled_on(today) else None,
     })
+
+
+def book(request):
+    if request.method == "POST":
+        form = BookingForm(request.POST)
+        if form.is_valid():
+            data = form.cleaned_data
+            try:
+                patient, _created = get_or_create_patient(
+                    full_name=data["full_name"], phone=data["phone"],
+                    age=data["age"], gender=data["gender"], city=data["city"],
+                )
+                appointment = book_appointment(
+                    patient=patient, doctor=data["doctor"],
+                    day=data["appointment_date"], priority=data["priority"],
+                    reason=data["reason"],
+                )
+            except ValidationError as exc:
+                for message in exc.messages:
+                    form.add_error(None, message)
+            else:
+                messages.success(
+                    request,
+                    f"Booked. Your token number is {appointment.token_number} "
+                    f"for {appointment.doctor.display_name} on {appointment.appointment_date:%d %b %Y}.",
+                )
+                return redirect("booking_success", pk=appointment.pk)
+    else:
+        initial = {}
+        doctor_id = request.GET.get("doctor")
+        if doctor_id and Doctor.objects.filter(pk=doctor_id, is_active=True).exists():
+            initial["doctor"] = doctor_id
+        form = BookingForm(initial=initial)
+    return render(request, "clinic/book.html", {"form": form})
+
+
+def booking_success(request, pk):
+    appointment = get_object_or_404(
+        Appointment.objects.select_related("doctor"), pk=pk
+    )
+    return render(request, "clinic/booking_success.html", {
+        "appointment": appointment,
+        "position": queue_position(appointment),
+        "wait_minutes": estimated_wait_minutes(appointment),
+    })
