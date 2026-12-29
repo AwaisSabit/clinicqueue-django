@@ -189,3 +189,53 @@ class Appointment(models.Model):
     @property
     def is_active_queue(self):
         return self.status in {self.Status.BOOKED, self.Status.WAITING, self.Status.IN_CONSULTATION}
+
+    ALLOWED_TRANSITIONS = {
+        Status.BOOKED: {Status.WAITING, Status.CANCELLED, Status.NO_SHOW},
+        Status.WAITING: {Status.IN_CONSULTATION, Status.CANCELLED, Status.NO_SHOW},
+        Status.IN_CONSULTATION: {Status.COMPLETED},
+        Status.COMPLETED: set(),
+        Status.CANCELLED: set(),
+        Status.NO_SHOW: set(),
+    }
+
+    def can_transition_to(self, new_status):
+        return new_status in self.ALLOWED_TRANSITIONS.get(self.status, set())
+
+    def transition_to(self, new_status, save=True):
+        if not self.can_transition_to(new_status):
+            raise ValidationError(
+                f"An appointment that is {self.get_status_display().lower()} cannot move to "
+                f"{self.Status(new_status).label.lower()}."
+            )
+        now = timezone.now()
+        self.status = new_status
+        if new_status == self.Status.WAITING and not self.checked_in_at:
+            self.checked_in_at = now
+        elif new_status == self.Status.IN_CONSULTATION:
+            self.consultation_started_at = now
+            if not self.checked_in_at:
+                self.checked_in_at = now
+        elif new_status == self.Status.COMPLETED:
+            self.completed_at = now
+        if save:
+            self.save(update_fields=[
+                "status", "checked_in_at", "consultation_started_at",
+                "completed_at", "updated_at",
+            ])
+        return self
+
+    def check_in(self):
+        return self.transition_to(self.Status.WAITING)
+
+    def start_consultation(self):
+        return self.transition_to(self.Status.IN_CONSULTATION)
+
+    def complete(self):
+        return self.transition_to(self.Status.COMPLETED)
+
+    def cancel(self):
+        return self.transition_to(self.Status.CANCELLED)
+
+    def mark_no_show(self):
+        return self.transition_to(self.Status.NO_SHOW)
