@@ -274,3 +274,32 @@ def call_next_patient(request, doctor_pk):
             f"in to {doctor.display_name}.",
         )
     return redirect("queue_board", doctor_pk=doctor.pk)
+
+
+@login_required
+@staff_required
+def export_appointments_csv(request):
+    raw = request.GET.get("date", "")
+    try:
+        day = date.fromisoformat(raw) if raw else timezone.localdate()
+    except ValueError:
+        messages.error(request, "Use a date like 2026-12-29 for the CSV export.")
+        return redirect("appointment_list")
+    appointments = (
+        Appointment.objects.filter(appointment_date=day)
+        .select_related("patient", "doctor")
+        .order_by("doctor__full_name", "token_number")
+    )
+    response = HttpResponse(content_type="text/csv")
+    response["Content-Disposition"] = f'attachment; filename="appointments-{day.isoformat()}.csv"'
+    writer = csv.writer(response)
+    writer.writerow(["token", "patient", "phone", "doctor", "specialty", "date",
+                     "status", "priority", "reason", "fee_pkr"])
+    for a in appointments:
+        writer.writerow([
+            a.token_number, a.patient.full_name, a.patient.phone,
+            a.doctor.display_name, a.doctor.specialty, a.appointment_date.isoformat(),
+            a.get_status_display(), a.get_priority_display(), a.reason,
+            a.doctor.consultation_fee,
+        ])
+    return response
