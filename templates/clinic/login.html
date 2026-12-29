@@ -1,0 +1,15 @@
+{% extends "clinic/base.html" %}
+{% block title %}Staff login - ClinicQueue{% endblock %}
+{% block content %}
+<h1>Staff login</h1>
+<p class="muted">Front-desk staff log in here to check patients in, call the next token and export the day list.</p>
+<form method="post">
+  {% csrf_token %}
+  {% if form.non_field_errors %}<div class="errors">{{ form.non_field_errors }}</div>{% endif %}
+  {% for field in form %}
+    <div class="field"><label for="{{ field.id_for_label }}">{{ field.label }}</label>{{ field }}
+    {% if field.errors %}<div class="errors">{{ field.errors }}</div>{% endif %}</div>
+  {% endfor %}
+  <button class="btn" type="submit">Log in</button>
+</form>
+{% endblock %}

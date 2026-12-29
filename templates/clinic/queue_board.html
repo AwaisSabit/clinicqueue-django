@@ -1,0 +1,66 @@
+{% extends "clinic/base.html" %}
+{% block title %}Queue for {{ doctor.display_name }} - ClinicQueue{% endblock %}
+{% block content %}
+<h1>Queue board - {{ doctor.display_name }}</h1>
+<p class="muted">{{ doctor.specialty }} - {{ today|date:"l, d F Y" }}.
+Urgent patients are called first, then token order. Only checked-in patients can be called.</p>
+{% if not scheduled_today %}<p><span class="badge grey">No session scheduled today</span></p>{% endif %}
+{% if user.is_staff %}
+<form method="post" action="{% url 'call_next' doctor.pk %}">
+  {% csrf_token %}<button class="btn" type="submit">Call next patient</button>
+</form>
+{% else %}
+<p class="muted">Staff: <a href="{% url 'login' %}">log in</a> to check patients in and call the next token.</p>
+{% endif %}
+
+<h2>In the queue</h2>
+{% if rows %}
+<table>
+  <tr><th>Token</th><th>Patient</th><th>Status</th><th>Priority</th><th>Position</th><th>Estimated wait</th>{% if user.is_staff %}<th>Staff actions</th>{% endif %}</tr>
+  {% for row in rows %}
+  {% with a=row.appointment %}
+  <tr>
+    <td><strong>{{ a.token_number }}</strong></td>
+    <td>{{ a.patient.full_name }}</td>
+    <td><span class="badge">{{ a.get_status_display }}</span></td>
+    <td>{% if a.is_urgent %}<span class="badge urgent">Urgent</span>{% else %}Normal{% endif %}</td>
+    <td>{% if row.position %}{{ row.position }}{% else %}-{% endif %}</td>
+    <td>{% if row.wait_minutes %}About {{ row.wait_minutes }} min{% else %}Next / in progress{% endif %}</td>
+    {% if user.is_staff %}
+    <td><div class="actions">
+      {% if a.status == "booked" %}
+        <form method="post" action="{% url 'check_in' a.pk %}">{% csrf_token %}<button class="btn small" type="submit">Check in</button></form>
+      {% endif %}
+      {% if a.status == "waiting" %}
+        <form method="post" action="{% url 'start_consultation' a.pk %}">{% csrf_token %}<button class="btn small" type="submit">Start</button></form>
+      {% endif %}
+      {% if a.status == "in_consultation" %}
+        <form method="post" action="{% url 'complete_appointment' a.pk %}">{% csrf_token %}<button class="btn small" type="submit">Complete</button></form>
+      {% endif %}
+      {% if a.status == "booked" or a.status == "waiting" %}
+        <form method="post" action="{% url 'no_show_appointment' a.pk %}">{% csrf_token %}<button class="btn small secondary" type="submit">No-show</button></form>
+        <form method="post" action="{% url 'cancel_appointment' a.pk %}">{% csrf_token %}<button class="btn small danger" type="submit">Cancel</button></form>
+      {% endif %}
+      <a class="btn small secondary" href="{% url 'appointment_detail' a.pk %}">Detail</a>
+    </div></td>
+    {% endif %}
+  </tr>
+  {% endwith %}
+  {% endfor %}
+</table>
+{% else %}
+<p>The queue is clear. Nobody is booked, waiting or in consultation with this doctor today.</p>
+{% endif %}
+
+<h2>Finished today</h2>
+{% if finished %}
+<table>
+  <tr><th>Token</th><th>Patient</th><th>Outcome</th></tr>
+  {% for a in finished %}
+  <tr><td>{{ a.token_number }}</td><td>{{ a.patient.full_name }}</td><td><span class="badge grey">{{ a.get_status_display }}</span></td></tr>
+  {% endfor %}
+</table>
+{% else %}
+<p class="muted">Nothing finished yet today.</p>
+{% endif %}
+{% endblock %}
