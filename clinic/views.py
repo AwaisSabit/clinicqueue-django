@@ -1,0 +1,65 @@
+import csv
+from datetime import date
+
+from django.contrib import messages
+from django.contrib.auth.decorators import login_required, user_passes_test
+from django.core.exceptions import ValidationError
+from django.db.models import Count, Q
+from django.http import HttpResponse
+from django.shortcuts import get_object_or_404, redirect, render
+from django.utils import timezone
+from django.views.decorators.http import require_POST
+
+from .booking import book_appointment, get_or_create_patient, places_left
+from .forms import AppointmentFilterForm, BookingForm
+from .models import Appointment, Doctor
+from .queue import call_next, estimated_wait_minutes, queue_position, todays_queue
+
+staff_required = user_passes_test(lambda user: user.is_staff, login_url="login")
+
+
+def dashboard(request):
+    """Today at a glance. Every number is for today and for active
+    doctors only, so the cards are directly comparable."""
+    today = timezone.localdate()
+    scheduled_today = Doctor.objects.filter(
+        is_active=True, schedules__weekday=today.weekday(), schedules__is_active=True
+    ).distinct()
+    todays = Appointment.objects.filter(
+        appointment_date=today, doctor__is_active=True
+    )
+    counts = todays.aggregate(
+        booked=Count("id", filter=Q(status=Appointment.Status.BOOKED)),
+        waiting=Count("id", filter=Q(status=Appointment.Status.WAITING)),
+        in_consultation=Count("id", filter=Q(status=Appointment.Status.IN_CONSULTATION)),
+        completed=Count("id", filter=Q(status=Appointment.Status.COMPLETED)),
+        cancelled=Count("id", filter=Q(status=Appointment.Status.CANCELLED)),
+        no_show=Count("id", filter=Q(status=Appointment.Status.NO_SHOW)),
+        urgent_waiting=Count(
+            "id",
+            filter=Q(status=Appointment.Status.WAITING, priority=Appointment.Priority.URGENT),
+        ),
+        total=Count("id"),
+    )
+    doctor_rows = []
+    for doctor in scheduled_today.order_by("full_name"):
+        queue = list(todays_queue(doctor, today))
+        doctor_rows.append({
+            "doctor": doctor,
+            "waiting": sum(1 for a in queue if a.status == Appointment.Status.WAITING),
+            "in_consultation": [a for a in queue if a.status == Appointment.Status.IN_CONSULTATION],
+            "next_waiting": next((a for a in queue if a.status == Appointment.Status.WAITING), None),
+            "places_left": places_left(doctor, today),
+            "capacity": doctor.daily_capacity_on(today),
+        })
+    recent = (
+        todays.select_related("patient", "doctor")
+        .order_by("-created_at")[:8]
+    )
+    return render(request, "clinic/dashboard.html", {
+        "today": today,
+        "doctors_today": scheduled_today.count(),
+        "counts": counts,
+        "doctor_rows": doctor_rows,
+        "recent": recent,
+    })
