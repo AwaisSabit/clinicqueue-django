@@ -105,3 +105,87 @@ class DoctorSchedule(models.Model):
             ).exclude(pk=self.pk)
             if overlapping.exists():
                 raise ValidationError("This session overlaps another session for the same doctor that day.")
+
+
+import re
+
+
+class Patient(models.Model):
+    class Gender(models.TextChoices):
+        FEMALE = "female", "Female"
+        MALE = "male", "Male"
+        OTHER = "other", "Other"
+
+    full_name = models.CharField(max_length=120)
+    phone = models.CharField(max_length=20, unique=True)
+    age = models.PositiveSmallIntegerField(
+        null=True, blank=True, validators=[MaxValueValidator(130)]
+    )
+    gender = models.CharField(max_length=10, choices=Gender.choices, blank=True)
+    city = models.CharField(max_length=80, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["full_name"]
+
+    def __str__(self):
+        return f"{self.full_name} ({self.phone})"
+
+    def clean(self):
+        super().clean()
+        cleaned = re.sub(r"[\s\-()]", "", self.phone or "")
+        if cleaned and not re.fullmatch(r"\+?\d{10,15}", cleaned):
+            raise ValidationError({"phone": "Enter a valid phone number with 10 to 15 digits."})
+        self.phone = cleaned
+
+
+class Appointment(models.Model):
+    class Status(models.TextChoices):
+        BOOKED = "booked", "Booked"
+        WAITING = "waiting", "Waiting"
+        IN_CONSULTATION = "in_consultation", "In consultation"
+        COMPLETED = "completed", "Completed"
+        CANCELLED = "cancelled", "Cancelled"
+        NO_SHOW = "no_show", "No-show"
+
+    class Priority(models.TextChoices):
+        NORMAL = "normal", "Normal"
+        URGENT = "urgent", "Urgent"
+
+    patient = models.ForeignKey(Patient, on_delete=models.PROTECT, related_name="appointments")
+    doctor = models.ForeignKey(Doctor, on_delete=models.PROTECT, related_name="appointments")
+    appointment_date = models.DateField(default=timezone.localdate)
+    token_number = models.PositiveIntegerField(validators=[MinValueValidator(1)])
+    status = models.CharField(max_length=20, choices=Status.choices, default=Status.BOOKED)
+    priority = models.CharField(max_length=10, choices=Priority.choices, default=Priority.NORMAL)
+    reason = models.CharField(max_length=200, blank=True)
+    notes = models.TextField(blank=True)
+    checked_in_at = models.DateTimeField(null=True, blank=True)
+    consultation_started_at = models.DateTimeField(null=True, blank=True)
+    completed_at = models.DateTimeField(null=True, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ["appointment_date", "doctor", "token_number"]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["doctor", "appointment_date", "token_number"],
+                name="unique_token_per_doctor_day",
+            )
+        ]
+        indexes = [
+            models.Index(fields=["appointment_date", "status"]),
+            models.Index(fields=["doctor", "appointment_date", "status"]),
+        ]
+
+    def __str__(self):
+        return f"Token {self.token_number} - {self.patient.full_name} with {self.doctor} on {self.appointment_date}"
+
+    @property
+    def is_urgent(self):
+        return self.priority == self.Priority.URGENT
+
+    @property
+    def is_active_queue(self):
+        return self.status in {self.Status.BOOKED, self.Status.WAITING, self.Status.IN_CONSULTATION}
