@@ -63,3 +63,46 @@ def dashboard(request):
         "doctor_rows": doctor_rows,
         "recent": recent,
     })
+
+
+def doctor_list(request):
+    doctors = Doctor.objects.prefetch_related("schedules").order_by("-is_active", "full_name")
+    query = request.GET.get("q", "").strip()
+    department = request.GET.get("department", "").strip()
+    if query:
+        doctors = doctors.filter(
+            Q(full_name__icontains=query) | Q(specialty__icontains=query)
+            | Q(department__icontains=query)
+        )
+    if department:
+        doctors = doctors.filter(department=department)
+    departments = (
+        Doctor.objects.filter(is_active=True)
+        .values_list("department", flat=True).distinct().order_by("department")
+    )
+    today = timezone.localdate()
+    rows = [
+        {"doctor": d, "scheduled_today": d.is_scheduled_on(today),
+         "places_left": places_left(d, today) if d.is_scheduled_on(today) else None}
+        for d in doctors
+    ]
+    return render(request, "clinic/doctor_list.html", {
+        "rows": rows, "departments": departments,
+        "query": query, "department": department, "today": today,
+    })
+
+
+def doctor_detail(request, pk):
+    doctor = get_object_or_404(Doctor.objects.prefetch_related("schedules"), pk=pk)
+    today = timezone.localdate()
+    queue = [
+        {"appointment": a, "position": queue_position(a),
+         "wait_minutes": estimated_wait_minutes(a)}
+        for a in todays_queue(doctor, today)
+    ]
+    return render(request, "clinic/doctor_detail.html", {
+        "doctor": doctor, "schedules": doctor.schedules.all(),
+        "today": today, "queue": queue,
+        "scheduled_today": doctor.is_scheduled_on(today),
+        "places_left": places_left(doctor, today) if doctor.is_scheduled_on(today) else None,
+    })
