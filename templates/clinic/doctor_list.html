@@ -1,0 +1,35 @@
+{% extends "clinic/base.html" %}
+{% block title %}Doctors - ClinicQueue{% endblock %}
+{% block content %}
+<h1>Doctors</h1>
+<form class="filters" method="get">
+  <div class="field"><label for="q">Search</label><input id="q" name="q" value="{{ query }}" placeholder="Name, specialty or department"></div>
+  <div class="field"><label for="department">Department</label>
+    <select id="department" name="department">
+      <option value="">All departments</option>
+      {% for d in departments %}<option value="{{ d }}"{% if d == department %} selected{% endif %}>{{ d }}</option>{% endfor %}
+    </select></div>
+  <button class="btn" type="submit">Filter</button>
+</form>
+{% if rows %}
+<table>
+  <tr><th>Doctor</th><th>Specialty</th><th>Department</th><th>Fee</th><th>Today</th><th></th></tr>
+  {% for row in rows %}
+  <tr>
+    <td><a href="{% url 'doctor_detail' row.doctor.pk %}">{{ row.doctor.display_name }}</a>
+      {% if not row.doctor.is_active %} <span class="badge grey">Not taking appointments</span>{% endif %}</td>
+    <td>{{ row.doctor.specialty }}</td>
+    <td>{{ row.doctor.department }}</td>
+    <td>Rs. {{ row.doctor.consultation_fee }}</td>
+    <td>{% if row.scheduled_today %}In clinic, {{ row.places_left }} places left{% else %}<span class="muted">No session today</span>{% endif %}</td>
+    <td class="actions">
+      <a class="btn small secondary" href="{% url 'queue_board' row.doctor.pk %}">Queue</a>
+      {% if row.doctor.is_active %}<a class="btn small" href="{% url 'book' %}?doctor={{ row.doctor.pk }}">Book</a>{% endif %}
+    </td>
+  </tr>
+  {% endfor %}
+</table>
+{% else %}
+<p>No doctors match that search.</p>
+{% endif %}
+{% endblock %}

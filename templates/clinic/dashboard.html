@@ -1,0 +1,56 @@
+{% extends "clinic/base.html" %}
+{% block title %}Today at the clinic - ClinicQueue{% endblock %}
+{% block content %}
+<h1>Today at the clinic</h1>
+<p class="muted">{{ today|date:"l, d F Y" }}. All numbers below are for today, for active doctors only.</p>
+
+<section class="cards">
+  <div class="card"><div class="num">{{ doctors_today }}</div><div class="label">Doctors in clinic today</div></div>
+  <div class="card"><div class="num">{{ counts.waiting }}</div><div class="label">Waiting now{% if counts.urgent_waiting %} ({{ counts.urgent_waiting }} urgent){% endif %}</div></div>
+  <div class="card"><div class="num">{{ counts.in_consultation }}</div><div class="label">In consultation</div></div>
+  <div class="card"><div class="num">{{ counts.completed }}</div><div class="label">Completed today</div></div>
+  <div class="card"><div class="num">{{ counts.booked }}</div><div class="label">Booked, not checked in yet</div></div>
+  <div class="card"><div class="num">{{ counts.total }}</div><div class="label">Appointments today in total</div></div>
+</section>
+
+{% if counts.waiting == 0 and counts.in_consultation == 0 %}
+  <p>The waiting room is clear right now. New bookings will appear here as patients check in.</p>
+{% endif %}
+{% if counts.completed == 0 %}
+  <p class="muted">No consultations have finished yet today, so there is no completion figure to show.</p>
+{% endif %}
+
+<h2>Doctors today</h2>
+{% if doctor_rows %}
+<table>
+  <tr><th>Doctor</th><th>Department</th><th>Waiting</th><th>Now seeing</th><th>Next waiting</th><th>Places left today</th><th></th></tr>
+  {% for row in doctor_rows %}
+  <tr>
+    <td><a href="{% url 'doctor_detail' row.doctor.pk %}">{{ row.doctor.display_name }}</a><br><span class="muted">{{ row.doctor.specialty }}{% if row.doctor.room %} - Room {{ row.doctor.room }}{% endif %}</span></td>
+    <td>{{ row.doctor.department }}</td>
+    <td>{{ row.waiting }}</td>
+    <td>{% for a in row.in_consultation %}Token {{ a.token_number }}{% empty %}<span class="muted">Nobody yet</span>{% endfor %}</td>
+    <td>{% if row.next_waiting %}Token {{ row.next_waiting.token_number }}{% if row.next_waiting.is_urgent %} <span class="badge urgent">Urgent</span>{% endif %}{% else %}<span class="muted">Queue clear</span>{% endif %}</td>
+    <td>{{ row.places_left }} of {{ row.capacity }}</td>
+    <td><a class="btn small secondary" href="{% url 'queue_board' row.doctor.pk %}">Queue board</a></td>
+  </tr>
+  {% endfor %}
+</table>
+{% else %}
+<p>No active doctor has a session scheduled today.</p>
+{% endif %}
+
+<h2>Latest bookings today</h2>
+{% if recent %}
+<table>
+  <tr><th>Token</th><th>Patient</th><th>Doctor</th><th>Status</th><th>Priority</th></tr>
+  {% for a in recent %}
+  <tr><td>{{ a.token_number }}</td><td>{{ a.patient.full_name }}</td><td>{{ a.doctor.display_name }}</td>
+  <td><span class="badge">{{ a.get_status_display }}</span></td>
+  <td>{% if a.is_urgent %}<span class="badge urgent">Urgent</span>{% else %}Normal{% endif %}</td></tr>
+  {% endfor %}
+</table>
+{% else %}
+<p>No appointments booked for today yet. <a href="{% url 'book' %}">Book the first one</a>.</p>
+{% endif %}
+{% endblock %}

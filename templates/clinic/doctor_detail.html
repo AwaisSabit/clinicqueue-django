@@ -1,0 +1,46 @@
+{% extends "clinic/base.html" %}
+{% block title %}{{ doctor.display_name }} - ClinicQueue{% endblock %}
+{% block content %}
+<h1>{{ doctor.display_name }}</h1>
+<p>{{ doctor.specialty }} - {{ doctor.department }}{% if doctor.room %} - Room {{ doctor.room }}{% endif %}</p>
+<p>Consultation fee: <strong>Rs. {{ doctor.consultation_fee }}</strong>.
+   Average consultation: about {{ doctor.average_consultation_minutes }} minutes.</p>
+{% if doctor.bio %}<p>{{ doctor.bio }}</p>{% endif %}
+{% if not doctor.is_active %}<p><span class="badge grey">Not taking appointments right now</span></p>{% endif %}
+{% if scheduled_today %}
+  <p>In clinic today with {{ places_left }} places left.
+     <a class="btn small" href="{% url 'book' %}?doctor={{ doctor.pk }}">Book with {{ doctor.display_name }}</a>
+     <a class="btn small secondary" href="{% url 'queue_board' doctor.pk %}">Today queue board</a></p>
+{% else %}
+  <p class="muted">No session today ({{ today|date:"l" }}).</p>
+{% endif %}
+
+<h2>Weekly schedule</h2>
+{% if schedules %}
+<table>
+  <tr><th>Day</th><th>Session</th><th>Slot length</th><th>Daily capacity</th><th>Status</th></tr>
+  {% for s in schedules %}
+  <tr><td>{{ s.get_weekday_display }}</td><td>{{ s.start_time|time:"H:i" }} - {{ s.end_time|time:"H:i" }}</td>
+  <td>{{ s.slot_minutes }} minutes ({{ s.slot_count }} slots)</td><td>{{ s.daily_capacity }}</td>
+  <td>{% if s.is_active %}Active{% else %}<span class="muted">Paused</span>{% endif %}</td></tr>
+  {% endfor %}
+</table>
+{% else %}
+<p>No weekly sessions set up yet.</p>
+{% endif %}
+
+<h2>Queue today</h2>
+{% if queue %}
+<table>
+  <tr><th>Token</th><th>Status</th><th>Priority</th><th>Queue position</th><th>Estimated wait</th></tr>
+  {% for row in queue %}
+  <tr><td>{{ row.appointment.token_number }}</td><td><span class="badge">{{ row.appointment.get_status_display }}</span></td>
+  <td>{% if row.appointment.is_urgent %}<span class="badge urgent">Urgent</span>{% else %}Normal{% endif %}</td>
+  <td>{% if row.position %}{{ row.position }}{% else %}-{% endif %}</td>
+  <td>{% if row.wait_minutes %}About {{ row.wait_minutes }} minutes{% else %}Next / in progress{% endif %}</td></tr>
+  {% endfor %}
+</table>
+{% else %}
+<p>Nobody is in this queue today yet.</p>
+{% endif %}
+{% endblock %}
