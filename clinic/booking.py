@@ -63,7 +63,12 @@ def book_appointment(patient, doctor, day, priority=Appointment.Priority.NORMAL,
 
 def get_or_create_patient(full_name, phone, age=None, gender="", city=""):
     patient = Patient(full_name=full_name, phone=phone, age=age, gender=gender, city=city)
-    patient.full_clean(exclude=["id"])
+    # clean() normalises and validates the phone format. full_clean()
+    # would also reject the phone for already existing, which is the
+    # returning-patient case this function exists to handle.
+    patient.clean()
+    if age is not None and not 0 <= age <= 130:
+        raise ValidationError({"age": "Enter a realistic age."})
     existing = Patient.objects.filter(phone=patient.phone).first()
     if existing:
         return existing, False
