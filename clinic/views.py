@@ -151,3 +151,41 @@ def booking_success(request, pk):
         "position": queue_position(appointment),
         "wait_minutes": estimated_wait_minutes(appointment),
     })
+
+
+@login_required
+@staff_required
+def appointment_list(request):
+    form = AppointmentFilterForm(request.GET or None)
+    appointments = Appointment.objects.select_related("patient", "doctor")
+    if form.is_valid():
+        data = form.cleaned_data
+        if data["q"]:
+            appointments = appointments.filter(
+                Q(patient__full_name__icontains=data["q"])
+                | Q(patient__phone__icontains=data["q"])
+                | Q(reason__icontains=data["q"])
+            )
+        if data["status"]:
+            appointments = appointments.filter(status=data["status"])
+        if data["doctor"]:
+            appointments = appointments.filter(doctor=data["doctor"])
+        if data["date"]:
+            appointments = appointments.filter(appointment_date=data["date"])
+    appointments = appointments.order_by("-appointment_date", "doctor__full_name", "token_number")[:200]
+    return render(request, "clinic/appointment_list.html", {
+        "form": form, "appointments": appointments,
+    })
+
+
+@login_required
+@staff_required
+def appointment_detail(request, pk):
+    appointment = get_object_or_404(
+        Appointment.objects.select_related("patient", "doctor"), pk=pk
+    )
+    return render(request, "clinic/appointment_detail.html", {
+        "appointment": appointment,
+        "position": queue_position(appointment),
+        "wait_minutes": estimated_wait_minutes(appointment),
+    })
