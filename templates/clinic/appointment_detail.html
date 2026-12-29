@@ -1,0 +1,21 @@
+{% extends "clinic/base.html" %}
+{% block title %}Token {{ appointment.token_number }} - ClinicQueue{% endblock %}
+{% block content %}
+<h1>Token {{ appointment.token_number }} - {{ appointment.patient.full_name }}</h1>
+<table>
+  <tr><th>Doctor</th><td>{{ appointment.doctor.display_name }} ({{ appointment.doctor.specialty }})</td></tr>
+  <tr><th>Date</th><td>{{ appointment.appointment_date|date:"l, d F Y" }}</td></tr>
+  <tr><th>Status</th><td><span class="badge">{{ appointment.get_status_display }}</span></td></tr>
+  <tr><th>Priority</th><td>{% if appointment.is_urgent %}<span class="badge urgent">Urgent</span>{% else %}Normal{% endif %}</td></tr>
+  <tr><th>Patient phone</th><td>{{ appointment.patient.phone }}</td></tr>
+  <tr><th>Age / city</th><td>{{ appointment.patient.age|default:"-" }} / {{ appointment.patient.city|default:"-" }}</td></tr>
+  <tr><th>Reason</th><td>{{ appointment.reason|default:"-" }}</td></tr>
+  <tr><th>Queue position</th><td>{% if position %}{{ position }}{% else %}-{% endif %}</td></tr>
+  <tr><th>Estimated wait</th><td>{% if wait_minutes %}About {{ wait_minutes }} minutes{% else %}0 minutes{% endif %}</td></tr>
+  <tr><th>Checked in</th><td>{{ appointment.checked_in_at|default:"Not yet" }}</td></tr>
+  <tr><th>Consultation started</th><td>{{ appointment.consultation_started_at|default:"Not yet" }}</td></tr>
+  <tr><th>Completed</th><td>{{ appointment.completed_at|default:"Not yet" }}</td></tr>
+</table>
+<p><a class="btn secondary" href="{% url 'queue_board' appointment.doctor.pk %}">Open queue board</a>
+   <a class="btn secondary" href="{% url 'appointment_list' %}">All appointments</a></p>
+{% endblock %}

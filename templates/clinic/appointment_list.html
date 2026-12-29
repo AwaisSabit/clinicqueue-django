@@ -1,0 +1,31 @@
+{% extends "clinic/base.html" %}
+{% block title %}Appointments - ClinicQueue{% endblock %}
+{% block content %}
+<h1>Appointments</h1>
+<form class="filters" method="get">
+  {% for field in form %}
+    <div class="field"><label for="{{ field.id_for_label }}">{{ field.label }}</label>{{ field }}</div>
+  {% endfor %}
+  <button class="btn" type="submit">Search</button>
+  <a class="btn secondary" href="{% url 'appointment_list' %}">Clear</a>
+</form>
+<p><a class="btn secondary" href="{% url 'export_appointments_csv' %}{% if form.date.value %}?date={{ form.date.value }}{% endif %}">Download CSV for the selected day (today if none)</a></p>
+{% if appointments %}
+<table>
+  <tr><th>Date</th><th>Token</th><th>Patient</th><th>Phone</th><th>Doctor</th><th>Status</th><th>Priority</th><th>Reason</th></tr>
+  {% for a in appointments %}
+  <tr>
+    <td>{{ a.appointment_date|date:"d M Y" }}</td>
+    <td><a href="{% url 'appointment_detail' a.pk %}">{{ a.token_number }}</a></td>
+    <td>{{ a.patient.full_name }}</td><td>{{ a.patient.phone }}</td>
+    <td>{{ a.doctor.display_name }}</td>
+    <td><span class="badge">{{ a.get_status_display }}</span></td>
+    <td>{% if a.is_urgent %}<span class="badge urgent">Urgent</span>{% else %}Normal{% endif %}</td>
+    <td>{{ a.reason|default:"-" }}</td>
+  </tr>
+  {% endfor %}
+</table>
+{% else %}
+<p>No appointments match. Try clearing the filters.</p>
+{% endif %}
+{% endblock %}

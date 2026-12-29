@@ -1,0 +1,13 @@
+{% extends "clinic/base.html" %}
+{% block title %}Your token - ClinicQueue{% endblock %}
+{% block content %}
+<h1>Booking confirmed</h1>
+<p>Your token number is</p>
+<div class="token-hero">{{ appointment.token_number }}</div>
+<p>{{ appointment.doctor.display_name }} ({{ appointment.doctor.specialty }}) on {{ appointment.appointment_date|date:"l, d F Y" }}.</p>
+{% if position %}<p>You are number {{ position }} in the queue for that day.
+{% if wait_minutes %}Estimated wait once the clinic is running: about {{ wait_minutes }} minutes.{% endif %}</p>{% endif %}
+<p class="muted">Please check in at the front desk when you arrive so staff can move you into the waiting queue. Urgent patients may be seen sooner.</p>
+<p><a class="btn secondary" href="{% url 'queue_board' appointment.doctor.pk %}">See today queue board</a>
+   <a class="btn" href="{% url 'dashboard' %}">Back to dashboard</a></p>
+{% endblock %}
