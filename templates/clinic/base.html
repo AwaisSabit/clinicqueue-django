@@ -1,0 +1,40 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block title %}ClinicQueue{% endblock %}</title>
+  <link rel="icon" type="image/svg+xml" href="{% static 'clinic/favicon.svg' %}">
+  <link rel="stylesheet" href="{% static 'clinic/style.css' %}">
+</head>
+<body>
+<header>
+  <nav class="nav">
+    <a class="brand" href="{% url 'dashboard' %}">ClinicQueue</a>
+    <a href="{% url 'dashboard' %}">Dashboard</a>
+    <a href="{% url 'doctor_list' %}">Doctors</a>
+    <a href="{% url 'book' %}">Book appointment</a>
+    {% if user.is_staff %}
+      <a href="{% url 'appointment_list' %}">Appointments</a>
+      <a href="{% url 'admin:index' %}">Admin</a>
+    {% endif %}
+    {% if user.is_authenticated %}
+      <span>{{ user.username }}</span>
+      <form method="post" action="{% url 'logout' %}">{% csrf_token %}<button class="link-btn" type="submit">Log out</button></form>
+    {% else %}
+      <a href="{% url 'login' %}">Staff login</a>
+    {% endif %}
+  </nav>
+</header>
+<main>
+  {% if messages %}
+    <ul class="messages">
+      {% for message in messages %}<li class="{{ message.tags }}">{{ message }}</li>{% endfor %}
+    </ul>
+  {% endif %}
+  {% block content %}{% endblock %}
+</main>
+<footer>ClinicQueue - a simple appointment token and waiting-room queue for a small clinic.</footer>
+</body>
+</html>
