@@ -189,3 +189,88 @@ def appointment_detail(request, pk):
         "position": queue_position(appointment),
         "wait_minutes": estimated_wait_minutes(appointment),
     })
+
+
+def queue_board(request, doctor_pk):
+    doctor = get_object_or_404(Doctor, pk=doctor_pk)
+    today = timezone.localdate()
+    rows = [
+        {"appointment": a, "position": queue_position(a),
+         "wait_minutes": estimated_wait_minutes(a)}
+        for a in todays_queue(doctor, today)
+    ]
+    finished = Appointment.objects.filter(
+        doctor=doctor, appointment_date=today,
+        status__in=[Appointment.Status.COMPLETED, Appointment.Status.CANCELLED,
+                    Appointment.Status.NO_SHOW],
+    ).select_related("patient").order_by("token_number")
+    return render(request, "clinic/queue_board.html", {
+        "doctor": doctor, "today": today, "rows": rows, "finished": finished,
+        "scheduled_today": doctor.is_scheduled_on(today),
+    })
+
+
+def _staff_action(request, pk, action, success_text):
+    appointment = get_object_or_404(Appointment, pk=pk)
+    try:
+        getattr(appointment, action)()
+    except ValidationError as exc:
+        for message in exc.messages:
+            messages.error(request, message)
+    else:
+        messages.success(request, success_text.format(token=appointment.token_number))
+    return redirect("queue_board", doctor_pk=appointment.doctor_id)
+
+
+@login_required
+@staff_required
+@require_POST
+def check_in(request, pk):
+    return _staff_action(request, pk, "check_in", "Token {token} checked in and waiting.")
+
+
+@login_required
+@staff_required
+@require_POST
+def start_consultation(request, pk):
+    return _staff_action(request, pk, "start_consultation", "Token {token} is now in consultation.")
+
+
+@login_required
+@staff_required
+@require_POST
+def complete_appointment(request, pk):
+    return _staff_action(request, pk, "complete", "Token {token} marked completed.")
+
+
+@login_required
+@staff_required
+@require_POST
+def cancel_appointment(request, pk):
+    return _staff_action(request, pk, "cancel", "Token {token} cancelled.")
+
+
+@login_required
+@staff_required
+@require_POST
+def no_show_appointment(request, pk):
+    return _staff_action(request, pk, "mark_no_show", "Token {token} marked as no-show.")
+
+
+@login_required
+@staff_required
+@require_POST
+def call_next_patient(request, doctor_pk):
+    doctor = get_object_or_404(Doctor, pk=doctor_pk)
+    try:
+        appointment = call_next(doctor, timezone.localdate())
+    except ValidationError as exc:
+        for message in exc.messages:
+            messages.error(request, message)
+    else:
+        messages.success(
+            request,
+            f"Called token {appointment.token_number} ({appointment.patient.full_name}) "
+            f"in to {doctor.display_name}.",
+        )
+    return redirect("queue_board", doctor_pk=doctor.pk)
